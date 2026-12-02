@@ -1,0 +1,6 @@
+{
+  "name": "MechanicAI",
+  "description": "Your intelligent workshop assistant for independent car and bike mechanics — symptom guidance, safe inspection checks, job cards, service history, and plain-language customer summaries.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

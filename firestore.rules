@@ -1,0 +1,246 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isOwner(userId) {
+      return isVerifiedUser() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidUserDoc(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && isValidId(data.uid)
+        && data.uid == request.auth.uid
+        && data.uid == userId
+        && data.displayName is string
+        && data.displayName.size() <= 120
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartsList(parts) {
+      return parts is list
+        && parts.size() <= 30
+        && (parts.size() == 0 || (parts[0] is string && parts[0].size() <= 120));
+    }
+
+    function isValidCheckItem(item) {
+      return item is map
+        && item.keys().hasAll(['id', 'label', 'done'])
+        && item.keys().hasOnly(['id', 'label', 'done'])
+        && item.id is string
+        && item.id.size() >= 1
+        && item.id.size() <= 64
+        && item.label is string
+        && item.label.size() >= 1
+        && item.label.size() <= 240
+        && item.done is bool;
+    }
+
+    function isValidChecksList(checks) {
+      return checks is list
+        && checks.size() <= 30
+        && (checks.size() == 0 || isValidCheckItem(checks[0]));
+    }
+
+    function isValidJobCard(data, userId, jobCardId) {
+      return data.keys().hasAll([
+          'id',
+          'ownerId',
+          'jobId',
+          'customerName',
+          'contact',
+          'vehicleType',
+          'make',
+          'model',
+          'year',
+          'engineType',
+          'engineSpec',
+          'complaint',
+          'whenOccurs',
+          'checks',
+          'confirmedNotes',
+          'partsUsed',
+          'status',
+          'date',
+          'isSample',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'ownerId',
+          'jobId',
+          'customerName',
+          'contact',
+          'vehicleType',
+          'make',
+          'model',
+          'year',
+          'engineType',
+          'engineSpec',
+          'complaint',
+          'whenOccurs',
+          'checks',
+          'confirmedNotes',
+          'partsUsed',
+          'status',
+          'date',
+          'isSample',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.id is string
+        && isValidId(data.id)
+        && data.id == jobCardId
+        && data.ownerId is string
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.ownerId == userId
+        && data.jobId is string
+        && data.jobId.size() >= 1
+        && data.jobId.size() <= 32
+        && data.jobId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.customerName is string
+        && data.customerName.size() >= 1
+        && data.customerName.size() <= 120
+        && data.contact is string
+        && data.contact.size() <= 160
+        && data.vehicleType is string
+        && data.vehicleType.size() <= 16
+        && data.vehicleType in ['Bike', 'Car', 'Scooter']
+        && data.make is string
+        && data.make.size() <= 80
+        && data.model is string
+        && data.model.size() <= 80
+        && data.year is string
+        && data.year.size() <= 12
+        && data.engineType is string
+        && data.engineType.size() <= 16
+        && data.engineType in ['Petrol', 'Diesel', 'Electric']
+        && data.engineSpec is string
+        && data.engineSpec.size() <= 40
+        && data.complaint is string
+        && data.complaint.size() >= 1
+        && data.complaint.size() <= 1000
+        && data.whenOccurs is string
+        && data.whenOccurs.size() <= 240
+        && isValidChecksList(data.checks)
+        && data.confirmedNotes is string
+        && data.confirmedNotes.size() <= 2000
+        && isValidPartsList(data.partsUsed)
+        && data.status is string
+        && data.status.size() <= 24
+        && data.status in ['New', 'In Progress', 'Waiting for Parts', 'Completed']
+        && data.date is string
+        && data.date.size() <= 20
+        && data.isSample is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserDoc(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidUserDoc(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+
+      allow delete: if false;
+
+      match /jobCards/{jobCardId} {
+        allow get: if isValidId(userId)
+          && isValidId(jobCardId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow list: if isValidId(userId)
+          && isOwner(userId)
+          && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isValidId(userId)
+          && isValidId(jobCardId)
+          && isOwner(userId)
+          && isValidJobCard(incoming(), userId, jobCardId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId)
+          && isValidId(jobCardId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid
+          && isValidJobCard(incoming(), userId, jobCardId)
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && incoming().jobId == existing().jobId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && existing().status != 'Completed'
+          && (
+            // Action: Update active workshop job card details and inspection state
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'customerName',
+              'contact',
+              'vehicleType',
+              'make',
+              'model',
+              'year',
+              'engineType',
+              'engineSpec',
+              'complaint',
+              'whenOccurs',
+              'checks',
+              'confirmedNotes',
+              'partsUsed',
+              'status',
+              'date',
+              'isSample',
+              'updatedAt'
+            ])
+          );
+
+        allow delete: if isValidId(userId)
+          && isValidId(jobCardId)
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

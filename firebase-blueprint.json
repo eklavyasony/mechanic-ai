@@ -1,0 +1,184 @@
+{
+  "entities": {
+    "WorkshopUser": {
+      "title": "WorkshopUser",
+      "description": "Authenticated mechanic profile document for scoping private workshop records.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name of the mechanic.",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workshop profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workshop profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "JobCard": {
+      "title": "JobCard",
+      "description": "Workshop vehicle service job card containing customer contact, vehicle specs, confirmed physical inspection notes, parts used, and repair status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Document identifier matching the Firestore document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the mechanic who owns this job card.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "jobId": {
+          "type": "string",
+          "description": "Human-readable workshop job ID (e.g., JOB-1001).",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "customerName": {
+          "type": "string",
+          "description": "Customer full name (PII, owner-restricted).",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "contact": {
+          "type": "string",
+          "description": "Customer phone number or email (PII, owner-restricted).",
+          "maxLength": 160
+        },
+        "vehicleType": {
+          "type": "string",
+          "description": "Vehicle category.",
+          "enum": ["Bike", "Car", "Scooter"]
+        },
+        "make": {
+          "type": "string",
+          "description": "Vehicle manufacturer.",
+          "maxLength": 80
+        },
+        "model": {
+          "type": "string",
+          "description": "Vehicle model name.",
+          "maxLength": 80
+        },
+        "year": {
+          "type": "string",
+          "description": "Model year.",
+          "maxLength": 12
+        },
+        "engineType": {
+          "type": "string",
+          "description": "Engine propulsion type.",
+          "enum": ["Petrol", "Diesel", "Electric"]
+        },
+        "engineSpec": {
+          "type": "string",
+          "description": "Optional engine displacement or battery spec (e.g., 110cc).",
+          "maxLength": 40
+        },
+        "complaint": {
+          "type": "string",
+          "description": "Original customer complaint.",
+          "minLength": 1,
+          "maxLength": 1000
+        },
+        "whenOccurs": {
+          "type": "string",
+          "description": "Operating condition when symptom occurs.",
+          "maxLength": 240
+        },
+        "checks": {
+          "type": "array",
+          "description": "Bounded list (max 30) of safe physical inspection check items."
+        },
+        "confirmedNotes": {
+          "type": "string",
+          "description": "Mechanic-confirmed physical inspection notes.",
+          "maxLength": 2000
+        },
+        "partsUsed": {
+          "type": "array",
+          "description": "Bounded list (max 30) of part names used during service."
+        },
+        "status": {
+          "type": "string",
+          "description": "Current workflow state; Completed is terminal.",
+          "enum": ["New", "In Progress", "Waiting for Parts", "Completed"]
+        },
+        "date": {
+          "type": "string",
+          "description": "Visit date string (YYYY-MM-DD).",
+          "maxLength": 20
+        },
+        "isSample": {
+          "type": "boolean",
+          "description": "Indicates whether this record is a clearly labeled fictional sample."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp set on creation (immutable)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp updated on every write."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "jobId",
+        "customerName",
+        "contact",
+        "vehicleType",
+        "make",
+        "model",
+        "year",
+        "engineType",
+        "engineSpec",
+        "complaint",
+        "whenOccurs",
+        "checks",
+        "confirmedNotes",
+        "partsUsed",
+        "status",
+        "date",
+        "isSample",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/WorkshopUser" },
+      "description": "Private mechanic profile document strictly owned by userId."
+    },
+    "/users/{userId}/jobCards/{jobCardId}": {
+      "schema": { "$ref": "#/entities/JobCard" },
+      "description": "Mechanic-owned workshop job cards containing customer PII, vehicle details, inspection checks, confirmed notes, and parts used."
+    }
+  }
+}
